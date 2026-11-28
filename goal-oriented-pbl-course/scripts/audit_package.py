@@ -40,6 +40,11 @@ EPS = 0.011  # 浮点权重容差（0.25*4 / 0.3+0.4+0.3 均需落在 1.0±EPS�
 MIN_CHAPTER_CHARS = 600  # 作者级章节正文下限（WARN）
 
 
+def _stage_key(spec: dict) -> str | None:
+    """当前课程包用 stage_key；接受旧 milestone_key 作为过渡。"""
+    return spec.get("stage_key") or spec.get("milestone_key")
+
+
 class Report:
     """违规收集器：ERROR/WARN 分桶，按包聚合。"""
 
@@ -146,7 +151,7 @@ def audit_chapters(m: dict, pkg: Path, rep: Report) -> list[str]:
 def audit_dimensions(spec: dict, idx: int, rep: Report) -> None:
     tpl = spec.get("evaluation_template") or {}
     dims = tpl.get("dimensions") or []
-    tag = f"milestone[{idx}] {spec.get('milestone_key') or '?'}"
+    tag = f"stage[{idx}] {spec.get('stage_key') or spec.get('milestone_key') or '?'}"
     if not dims:
         rep.err(f"{tag}: evaluation_template.dimensions 为空（发布门禁 422）")
         return
@@ -199,7 +204,7 @@ def audit_dimensions(spec: dict, idx: int, rep: Report) -> None:
 #  4. 过程脚手架：steps/checklist/resources（契约 §2 + 规则 16）
 # ---------------------------------------------------------------------------
 def audit_scaffold(spec: dict, idx: int, pkg: Path, rep: Report) -> None:
-    tag = f"milestone[{idx}] {spec.get('milestone_key') or '?'}"
+    tag = f"stage[{idx}] {spec.get('stage_key') or spec.get('milestone_key') or '?'}"
     steps = spec.get("steps") or []
     if not (3 <= len(steps) <= 7):
         rep.err(f"{tag}: steps 数量={len(steps)}，须 3-7")
@@ -257,20 +262,20 @@ def audit_assignment(m: dict, pkg: Path, rep: Report) -> list[str]:
         rep.err(f"assignments 数量={len(asg)}，发布门禁要求恰为 1 个核心项目")
         return []
     a = asg[0]
-    specs = a.get("milestone_specs") or []
+    specs = a.get("stage_specs") or a.get("milestone_specs") or []
     if len(specs) < 2:
         rep.err(f"里程碑数量={len(specs)}，须 ≥2")
-    keys = [s.get("milestone_key") for s in specs]
+    keys = [_stage_key(s) for s in specs]
     for i, s in enumerate(specs):
-        k = s.get("milestone_key")
+        k = _stage_key(s)
         if not k:
-            rep.err(f"milestone[{i}] 缺少 milestone_key")
+            rep.err(f"stage[{i}] 缺少 stage_key")
         elif not SLUG.match(k):
-            rep.err(f"milestone[{i}] milestone_key 「{k}」 不符合 ^[a-z][a-z0-9_]*$")
+            rep.err(f"stage[{i}] stage_key 「{k}」 不符合 ^[a-z][a-z0-9_]*$")
         elif re.match(r"^m[0-9a-f]{4,}$", k):
-            rep.err(f"milestone[{i}] milestone_key 「{k}」 是十六进制残渣，须语义化")
+            rep.err(f"stage[{i}] stage_key 「{k}」 是十六进制残渣，须语义化")
         if keys.count(k) > 1:
-            rep.err(f"milestone[{i}] milestone_key 重复: {k}")
+            rep.err(f"stage[{i}] stage_key 重复: {k}")
         if not s.get("title") or not s.get("description"):
             rep.err(f"milestone[{i}] {k}: 缺少 title/description")
         if not (s.get("rules") or []):
@@ -297,7 +302,7 @@ def audit_assignment(m: dict, pkg: Path, rep: Report) -> list[str]:
     return [k for k in keys if k]
 
 
-def audit_practices(m: dict, chapter_titles: list[str], milestone_keys: list[str], rep: Report) -> None:
+def audit_practices(m: dict, chapter_titles: list[str], stage_keys: list[str], rep: Report) -> None:
     prs = m.get("practices") or []
     if not prs:
         rep.warn("无 practices（规则 15：标准课程应含课堂练习）")
@@ -313,9 +318,9 @@ def audit_practices(m: dict, chapter_titles: list[str], milestone_keys: list[str
             rep.err(f"{tag}: 缺少 chapter_title 锚点")
         elif ct not in chapter_titles:
             rep.err(f"{tag}: chapter_title「{ct}」未匹配任何章节标题")
-        ck = p.get("contributes_to_milestone_key")
-        if ck and ck not in milestone_keys:
-            rep.err(f"{tag}: contributes_to_milestone_key「{ck}」不是真实 milestone_key")
+        ck = p.get("contributes_to_stage_key") or p.get("contributes_to_milestone_key")
+        if ck and ck not in stage_keys:
+            rep.err(f"{tag}: contributes_to_stage_key「{ck}」不是真实 stage_key")
         if not (p.get("instruction") or "").strip():
             rep.err(f"{tag}: 缺少 instruction")
         if p.get("kind") == "evidence" and not p.get("expected_artifact"):
