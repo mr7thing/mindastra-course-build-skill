@@ -11,9 +11,9 @@
 | **B 判据归因** | 凭什么这么判断 | `basis_type` + `basis_anchor` | 提交时 |
 | **C 验证差值** | 我怎么知道我是对的 | `prediction` + `confidence` → `result` + `delta` | **分两次** |
 | **D 镣铐校验** | 真实约束下能否成立 | `hard_constraint`（约束/数字+单位/来源） | 提交时 |
-| **E AI 协作裁决** | 我怎么和 AI 一起做出这个判断 | `ai_collab`（intent/options/choice/prediction/verify） | 提交时（**与 C 的 prediction 分开**：E 记「预判 AI 会在哪错」，C 记「预判现实结果」；**不允许合并**） |
+| **E AI 协作裁决** | 我怎么和 AI 一起做出这个判断 | 平台 `ai_collab_requirement` → `Submission.content.ai_collab`（intent/options/choice/prediction/verify） | 提交时（**与 C 的 prediction 分开**：E 记「预判 AI 会在哪错」，C 记「预判现实结果」；**不允许合并**） |
 
-> E 是**每关必选**，而且是权重最高的一类。细则见 `ai-collaboration.md`。
+> E 是**每关必选**，而且是权重最高的一类；它由平台 `ai_collab_requirement` 独立承载，不计入领域 `submission_fields`。平台 `submission_fields` 最多 3 个 required 字段。细则见 `ai-collaboration.md`。
 > C 跨关：`decision_key` 写在里程碑 spec 顶层（不是字段），命名 `<开链关 key>-<主题>`，相邻两关同值；规则见 SKILL §5.2。
 
 ## 2. 为什么是这四类
@@ -33,7 +33,7 @@
 | M4 落地 | D | **E** | 1 |
 | M5 交付 | C（result 追加）或 D | **E** | 1 |
 
-**3 类起、5 类封顶；字段 3–6 个**：普通关 4 个起（1 项目 + E 的 group_list + 1 交付），C 跨关 +1；**D 关允许只有 3 个**（D 只有 1 个字段）。顶格时先砍可选的 `mentor_question`。
+**3 类起、5 类封顶；领域字段按需精简**：项目原语字段与交付字段属于 `submission_fields`；E 由平台 `ai_collab_requirement` 承载，不计入领域字段数。平台 required 字段上限为 3，超出的非核心项目字段应设为 optional。
 
 ## 4. 字段片段（可直接改）
 
@@ -76,7 +76,7 @@
 - 字段类型只有 9 种：`text / textarea / markdown / list / group_list / asset / link / single_select / confirm`——**没有 `number`**，数字用 `text`。
 - `group_list` 子字段只能是 `text` / `textarea`。
 - 字段 key 必须 `^[a-z][a-z0-9_]*$`（大写下划线导不进去）。
-- 一关字段总数控制在 4–6 个。
+- 平台 `submission_fields` 仅放领域交付/判断字段，且最多 3 个为 required；AI 协作裁决走 `ai_collab_requirement`。
 
 ## 6. 反例
 

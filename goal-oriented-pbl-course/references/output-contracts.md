@@ -146,6 +146,7 @@ Validation:
 - `blocking=true` requires a non-empty `blocking_reason`.
 - **Process scaffolding (optional per milestone, strongly recommended):** `steps` has 3–7 entries with ascending `order_index`; `checklist` has at least 1 entry; each step carries 0–3 `resources` of an allowed type. Scaffolding is the learner-side "how to do it" — it never replaces `evidence_gate`/`mandatory_submissions` (the acceptance and submission authority).
 - **Thinking evidence (optional per milestone):** `thinking_requirement` declares the structured decision-evidence gate: `require_on_process_draft` / `require_on_formal_submit` and a `required_fields` subset of `problem_statement | key_basis`. When required, the matching submission carries a `thinking` object — `problem_statement`, `key_basis`, optional `alternatives[]` (`{title, why_not}`). This is the short **decision layer** ("why this, what was dropped"); it complements the narrative reflection (`ai_interaction_log_brief` + `participant_analysis_reflection`) already mandatory above, never replaces it.
+- **AI collaboration evidence (platform layer):** configure `ai_collab_requirement` on the milestone. The platform collects this evidence as `Submission.content.ai_collab`; do not add `ai_collab`, AI logs, or reflection metadata to `submission_fields`. `submission_fields` is for domain deliverables/judgments only and is limited to three required domain fields.
 
 ## Assessment Bundle
 

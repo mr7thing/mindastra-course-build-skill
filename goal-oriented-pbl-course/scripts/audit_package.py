@@ -35,6 +35,13 @@ SLUG = re.compile(r"^[a-z][a-z0-9_]*$")
 PRACTICE_KINDS = {"experience", "training", "evidence"}
 SUBMISSION_MODES = {"none", "reflection", "text", "link", "attachment"}
 RESOURCE_TYPES = {"template", "example", "short_doc", "video_link", "external", "package_file"}
+SUBMISSION_FIELD_TYPES = {"text", "textarea", "markdown", "list", "group_list", "asset", "link", "single_select", "confirm"}
+MAX_REQUIRED_SUBMISSION_FIELDS = 3
+AI_META_FIELD_KEYS = {
+    "ai_collab", "ai_interaction_record", "ai_interaction_brief", "ai_interaction_log",
+    "ai_tool_log", "ai_advice_picked", "self_reflection", "my_stance",
+    "direction_iteration", "ai_reflection",
+}
 THINKING_FIELDS = {"problem_statement", "key_basis"}
 EPS = 0.011  # 浮点权重容差（0.25*4 / 0.3+0.4+0.3 均需落在 1.0±EPS）
 MIN_CHAPTER_CHARS = 600  # 作者级章节正文下限（WARN）
@@ -253,6 +260,96 @@ def audit_scaffold(spec: dict, idx: int, pkg: Path, rep: Report) -> None:
             rep.warn(f"{tag}: guide_file 仅 {len(gf.read_text(encoding='utf-8').strip())} 字符")
 
 
+def audit_submission_fields(spec: dict, idx: int, rep: Report) -> None:
+    fields = spec.get("submission_fields")
+    if fields is None:
+        return
+    tag = f"stage[{idx}] {spec.get('stage_key') or spec.get('milestone_key') or '?'}"
+    if not isinstance(fields, list):
+        rep.err(f"{tag}: submission_fields 必须是对象数组")
+        return
+    keys: set[str] = set()
+    required_count = 0
+    for i, field in enumerate(fields):
+        ftag = f"{tag}.submission_fields[{i}]"
+        if not isinstance(field, dict):
+            rep.err(f"{ftag} 必须是对象")
+            continue
+        key = field.get("key")
+        if not isinstance(key, str) or not key.strip():
+            rep.err(f"{ftag}.key 必须是非空字符串")
+        elif key in keys:
+            rep.err(f"{ftag}.key 重复：{key}")
+        else:
+            keys.add(key)
+        if field.get("type") not in SUBMISSION_FIELD_TYPES:
+            rep.err(f"{ftag}.type 非法：{field.get('type')!r}（允许 {sorted(SUBMISSION_FIELD_TYPES)}）")
+        if field.get("required") is True:
+            required_count += 1
+        title = field.get("title") if isinstance(field.get("title"), str) else ""
+        guidance = field.get("guidance") if isinstance(field.get("guidance"), str) else ""
+        if isinstance(key, str) and (key in AI_META_FIELD_KEYS or (
+            key == "reflection" and any(word in f"{title} {guidance}" for word in ("AI", "反思", "reflection"))
+        )):
+            rep.err(f"{ftag}: {key!r} 属于 AI/反思元数据；请改用 ai_collab_requirement（以及/或 thinking_requirement），不要放入 submission_fields")
+    if required_count > MAX_REQUIRED_SUBMISSION_FIELDS:
+        rep.err(
+            f"{tag}: submission_fields 有 {required_count} 个 required 字段，领域交付字段上限为 {MAX_REQUIRED_SUBMISSION_FIELDS}；"
+            "请将非核心字段设为 optional，并将 AI 协作证据配置在 ai_collab_requirement，而不是 submission_fields"
+        )
+
+
+def audit_ai_collab_requirement(spec: dict, idx: int, rep: Report) -> None:
+    tag = f"stage[{idx}] {spec.get('stage_key') or spec.get('milestone_key') or '?'}"
+    requirement = spec.get("ai_collab_requirement")
+    evaluation_template = spec.get("evaluation_template") or {}
+    dimensions = evaluation_template.get("dimensions") or [] if isinstance(evaluation_template, dict) else []
+    uses_ai_collab = any(
+        isinstance(dimension, dict) and dimension.get("key") == "ai_collaboration_quality"
+        for dimension in dimensions
+    )
+    checklist = spec.get("checklist") or []
+    checklist_mentions_ai = any(
+        isinstance(item, dict) and isinstance(item.get("text"), str) and "AI" in item["text"]
+        for item in checklist
+    )
+
+    if requirement is not None:
+        if not isinstance(requirement, dict):
+            rep.err(f"{tag}: ai_collab_requirement 必须是对象")
+        else:
+            allowed = {"require_on_formal_submit", "min_items", "max_items"}
+            extra = set(requirement) - allowed
+            if extra:
+                rep.err(f"{tag}: ai_collab_requirement 含未知键 {sorted(extra)}")
+            missing = allowed - set(requirement)
+            if missing:
+                rep.err(f"{tag}: ai_collab_requirement 缺少键 {sorted(missing)}")
+            formal = requirement.get("require_on_formal_submit")
+            if not isinstance(formal, bool):
+                rep.err(f"{tag}: ai_collab_requirement.require_on_formal_submit 必须是布尔")
+            minimum = requirement.get("min_items")
+            maximum = requirement.get("max_items")
+            if "min_items" in requirement and (
+                not isinstance(minimum, int) or isinstance(minimum, bool) or not 1 <= minimum <= 2
+            ):
+                rep.err(f"{tag}: ai_collab_requirement.min_items 必须为 1–2 的整数")
+            if "max_items" in requirement and (
+                not isinstance(maximum, int) or isinstance(maximum, bool)
+                or not 1 <= maximum <= 5
+                or (isinstance(minimum, int) and not isinstance(minimum, bool) and maximum < minimum)
+            ):
+                rep.err(f"{tag}: ai_collab_requirement.max_items 必须为 min_items 至 5 的整数")
+        formal_required = isinstance(requirement, dict) and requirement.get("require_on_formal_submit") is True
+    else:
+        formal_required = False
+
+    if uses_ai_collab and not formal_required:
+        rep.err(f"{tag}: 配置了 ai_collaboration_quality 但缺少有效的 ai_collab_requirement.require_on_formal_submit=true")
+    elif checklist_mentions_ai and not formal_required:
+        rep.warn(f"{tag}: checklist 提及 AI 协作；建议配置 ai_collab_requirement，将证据交由平台 ai_collab 收集")
+
+
 # ---------------------------------------------------------------------------
 #  5. 项目/练习：一课一毕业项目 + 练习是课堂练习（规则 15）
 # ---------------------------------------------------------------------------
@@ -262,6 +359,18 @@ def audit_assignment(m: dict, pkg: Path, rep: Report) -> list[str]:
         rep.err(f"assignments 数量={len(asg)}，发布门禁要求恰为 1 个核心项目")
         return []
     a = asg[0]
+    for key in ("input_materials", "submission_requirements"):
+        value = a.get(key)
+        if value is not None and (
+            not isinstance(value, list) or not all(isinstance(item, dict) for item in value)
+        ):
+            rep.err(f"assignments[0].{key} 必须是对象数组（不能使用原始字符串）")
+    input_materials = a.get("input_materials")
+    if isinstance(input_materials, list):
+        for i, material in enumerate(input_materials):
+            if not isinstance(material, dict):
+                rep.err(f"assignments[0].input_materials[{i}] 必须是对象")
+
     specs = a.get("stage_specs") or a.get("milestone_specs") or []
     if len(specs) < 2:
         rep.err(f"里程碑数量={len(specs)}，须 ≥2")
@@ -282,6 +391,8 @@ def audit_assignment(m: dict, pkg: Path, rep: Report) -> list[str]:
             rep.err(f"milestone[{i}] {k}: rules 为空（至少 1 条验收规则）")
         audit_dimensions(s, i, rep)
         audit_scaffold(s, i, pkg, rep)
+        audit_submission_fields(s, i, rep)
+        audit_ai_collab_requirement(s, i, rep)
     rub = a.get("rubric") or []
     if len(rub) < 3:
         rep.err(f"rubric 条目={len(rub)}，须 ≥3")
@@ -291,10 +402,11 @@ def audit_assignment(m: dict, pkg: Path, rep: Report) -> list[str]:
     sr = a.get("submission_requirements") or []
     if not sr:
         rep.err("submission_requirements 为空")
-    for r in sr:
+    valid_sr = [r for r in sr if isinstance(r, dict)] if isinstance(sr, list) else []
+    for r in valid_sr:
         if r.get("required") is not True:
             rep.err(f"submission_requirements「{r.get('title')}」required 须为 true")
-    srt = " ".join(r.get("title", "") for r in sr)
+    srt = " ".join(r.get("title", "") for r in valid_sr if isinstance(r.get("title"), str))
     if "AI" not in srt:
         rep.err("submission_requirements 未含 AI 互动记录（规则 3 硬门）")
     if "反思" not in srt:
@@ -520,7 +632,7 @@ def audit_interaction(m: dict, rep: Report) -> None:
     for ai, a in enumerate(m.get("assignments") or []):
         if not isinstance(a, dict):
             continue
-        for mi, spec in enumerate(a.get("milestone_specs") or []):
+        for mi, spec in enumerate(a.get("stage_specs") or a.get("milestone_specs") or []):
             if isinstance(spec, dict):
                 fkeys = {
                     f.get("key") for f in (spec.get("submission_fields") or [])
@@ -528,7 +640,7 @@ def audit_interaction(m: dict, rep: Report) -> None:
                 }
                 _audit_interaction(
                     spec.get("interaction"),
-                    f"assignments[{ai}].milestone_specs[{mi}]",
+                    f"assignments[{ai}].stage_specs[{mi}]",
                     prompt_keys, rep, field_keys=fkeys,
                 )
 

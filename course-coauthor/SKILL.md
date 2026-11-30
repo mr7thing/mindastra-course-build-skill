@@ -109,14 +109,14 @@ research 只查五类，查完给**两套不同侧重的骨架草案**（例如"
 | **B 判据归因** | 凭什么这么判断 | `basis_type`（导师给的依据类型单选）+ `basis_anchor`（唯一锚点证据） |
 | **C 验证差值** | 怎么知道我是对的 | `prediction` + `confidence`（事前锁定）→ 后续追加 `result` + `delta` |
 | **D 镣铐校验** | 真实约束下能否成立 | `hard_constraint`（约束 / 数字+单位 / 来源） |
-| **E AI 协作裁决** | 我怎么和 AI 一起把这个判断做出来 | `ai_collab`（intent / options / choice / prediction / verify） |
+| **E AI 协作裁决** | 我怎么和 AI 一起把这个判断做出来 | 平台 `ai_collab_requirement` → `Submission.content.ai_collab`（intent / options / choice / prediction / verify） |
 
-**每关 = 1 类项目原语（A–D 任选其一）+ E（每关必选）+ 1 个交付字段**，3–5 类、**3–6 个字段**。
+**每关 = 1 类项目原语（A–D 任选其一）+ E（每关必选）+ 1 个交付字段**。E 不计入平台 `submission_fields`，由 `ai_collab_requirement` 收集到 `Submission.content.ai_collab`；领域字段按真实需要设计，required 字段不得超过 3 个。
 
 - 「任选其一」= 不是四类都要出现；3 关的课允许缺 B（B 用于「判据/锚点」关），缺哪类要在 `00_open-questions.md` 说明理由。
-- **D 关允许只有 3 个字段**（`hard_constraint` 1 + `ai_collab` 1 + 交付 1）——D 原语本身只有 1 个字段，不要为凑数加字段。
-- 其余关 4–6 个字段；C 跨关时开链/收口各多 1 个 `decision_key`。
-- 顶格（6 字段）时先砍「可选的 mentor_question」，不要砍 E 的子项。
+- 平台 `submission_fields` 严格只放领域交付与判断字段，最多 **3 个 required**；非核心字段设为 optional。AI 协作证据与 thinking evidence 分别走 `ai_collab_requirement` 和 `thinking_requirement`。
+- C 跨关时开链/收口各多 1 个 `decision_key`。
+- 领域字段复杂时优先精简可选的 `mentor_question`，不要砍 E 的子项。
 E 每关都在——"结合 AI 做落地项目"是课程主体，不是附加项。细则见 `references/ai-collaboration.md`。
 
 > **C 跨关关联规格（v4.1）**：
@@ -249,7 +249,7 @@ from app.services.course_package_service import parse_zip
 parse_zip(open('<pkg>.zip','rb').read())"
 ```
 
-再逐项核对：恰好 1 个 `assignments[]`、无 `id`/`*_id`、字段 key 小写、章节文件存在、每关维度权重和 = 1.0、每关有 `ai_collab` 与 `ai_collaboration_quality`、`core_comment_prompt` 覆盖四块。
+再逐项核对：恰好 1 个 `assignments[]`、无 `id`/`*_id`、字段 key 小写、章节文件存在、每关维度权重和 = 1.0、每关配置平台 `ai_collab_requirement`（证据落入 `Submission.content.ai_collab`）与 `ai_collaboration_quality`、领域 `submission_fields` 不超过 3 个 required 字段、`core_comment_prompt` 覆盖四块。
 
 ## 13. v4.2 补充（15 门实跑第二轮暴露）
 
