@@ -1,9 +1,10 @@
 # Platform Course JSON Output Contract
 
 Emit the confirmed course design as an **importable MindNexus platform course JSON**.
-The platform JSON schema authority is `docs/course-json-format.md`; the **08-06 publish gate**
-requires every milestone spec to carry `milestone_key` + an `evaluation_template`
-(`dimensions` + `core_comment_prompt`). Validate the emit against that gate before handing off.
+The platform JSON schema authority is `docs/course-json-format.md`; the publish gate
+requires every stage spec to carry `stage_key` + an `evaluation_template`
+(`dimensions` + `core_comment_prompt`). `stage_specs` / `stage_key` are canonical;
+`milestone_specs` / `milestone_key` are accepted legacy aliases. Validate the emit against that gate before handing off.
 
 ## 1. Emit Contract
 
@@ -50,10 +51,10 @@ requires every milestone spec to carry `milestone_key` + an `evaluation_template
       "id": "assignment_slug",
       "title": "Project title",
       "description": "Project purpose",
-      "input_materials": [],
-      "milestone_specs": [                  // ← derived from Project.milestones
+      "input_materials": [],                 // optional list[dict]; do not use raw strings
+      "stage_specs": [                       // canonical name; legacy alias: milestone_specs
         {
-          "milestone_key": "goal_define",   // REQUIRED by publish gate; ^[a-z][a-z0-9_]*$
+          "stage_key": "goal_define",       // canonical; legacy alias milestone_key; ^[a-z][a-z0-9_]*$
           "title": "Milestone title",
           "description": "Milestone purpose + artifact",
           "rules": ["acceptance rule 1"],   // at least 1; always include: submit AI interaction log/brief + participant analysis/reflection
@@ -76,6 +77,14 @@ requires every milestone spec to carry `milestone_key` + an `evaluation_template
             "require_on_formal_submit": true,   // default recommendation for real projects
             "required_fields": ["problem_statement", "key_basis"]
           },
+          "ai_collab_requirement": {        // platform evidence gate; collected as Submission.content.ai_collab
+            "require_on_formal_submit": true,
+            "min_items": 1,
+            "max_items": 2
+          },
+          "submission_fields": [             // domain deliverables/judgments only; max 3 required fields
+            { "key": "artifact", "title": "Project artifact", "type": "markdown", "required": true }
+          ],
           "guide_file": "guides/milestone-key-1.md",  // optional: milestone detailed process guide (package file)
           "evaluation_template": {          // REQUIRED by publish gate
             "dimensions": [                 // ← derived from Assessment Bundle dimension
@@ -132,9 +141,17 @@ requires every milestone spec to carry `milestone_key` + an `evaluation_template
 }
 ```
 
-### 1.1 Optional interaction layer (2026-10-19)
+#### Submission field and AI evidence contract
 
-`practices[].interaction` and `assignments[].milestone_specs[].interaction` MAY define a guidance layer.
+`submission_fields` is reserved for domain deliverables and judgments, never platform AI/reflection metadata.
+Allowed field types are `text`, `textarea`, `markdown`, `list`, `group_list`, `asset`, `link`, `single_select`, and `confirm`.
+At most `MAX_REQUIRED_SUBMISSION_FIELDS = 3` fields may have `required: true`; make non-core domain fields optional rather than adding form burden. AI collaboration evidence is a separate platform layer: configure `ai_collab_requirement` (`require_on_formal_submit` boolean, optional `min_items` 1–2 and `max_items` from `min_items`–5), which the platform stores in `Submission.content.ai_collab`. Do not create an `ai_collab` item inside `submission_fields`. Structured thinking evidence remains separately configured through `thinking_requirement` and stored in `content.thinking`.
+
+`assignments[].input_materials`, when present, is a list of objects (`list[dict]`), not raw strings. `submission_requirements`, when present, is likewise an array of objects.
+
+## 1.1 Optional interaction layer (2026-10-19)
+
+`practices[].interaction` and `assignments[].stage_specs[].interaction` (legacy alias: `milestone_specs[].interaction`) MAY define a guidance layer.
 It never changes `submission_mode`; final artifacts still use the existing mode / `submission_fields`.
 
 ```jsonc
@@ -191,11 +208,11 @@ v1 — the practice trace stays an experience record, cited into milestone submi
 | Skill contract (design) | Platform course JSON |
 |---|---|
 | `Project.project_title/purpose` | `assignments[].title/description` |
-| `Project.milestones[].milestone_key/title/purpose/artifact` | `milestone_specs[].milestone_key/title/description` (+ `rules` from `artifact.quality`/`evidence_gate`) |
-| `Project.milestones[].mandatory_submissions` (`ai_interaction_log_brief`, `participant_analysis_reflection`) | `milestone_specs[].rules` + `assignments[].submission_requirements[]` (always `required: true`) |
-| `Project.milestones[].steps` | `milestone_specs[].steps` (learner-side execution scaffolding; 3–7 steps, 0–3 resources each) |
-| `Project.milestones[].checklist` | `milestone_specs[].checklist` (≥1 self-check item before formal submission) |
-| `Project.milestones[].thinking_requirement` | `milestone_specs[].thinking_requirement` (optional structured decision-evidence gate) |
+| `Project.milestones[].milestone_key/title/purpose/artifact` | `stage_specs[].stage_key/title/description` (`milestone_specs[].milestone_key` legacy alias; + `rules` from `artifact.quality`/`evidence_gate`) |
+| `Project.milestones[].mandatory_submissions` (`ai_interaction_log_brief`, `participant_analysis_reflection`) | `stage_specs[].rules` + `assignments[].submission_requirements[]` (always `required: true`) |
+| `Project.milestones[].steps` | `stage_specs[].steps` (learner-side execution scaffolding; 3–7 steps, 0–3 resources each) |
+| `Project.milestones[].checklist` | `stage_specs[].checklist` (≥1 self-check item before formal submission) |
+| `Project.milestones[].thinking_requirement` | `stage_specs[].thinking_requirement` (optional structured decision-evidence gate) |
 | `Assessment Bundle.capability_matrix.dimensions[].dimension_key/name` | `evaluation_template.dimensions[]` + `rubric[].criterion` |
 | `Assessment Bundle.milestone_templates[].core_comment_prompt` | `evaluation_template.core_comment_prompt` |
 | `final_deliverable` / `success_evidence` | `submission_requirements[]` |
@@ -231,8 +248,9 @@ Do NOT carry `weight`, total-score, or average-score fields into `evaluation_tem
 - `id`/`title` present; `lessons` and `assignments` arrays valid.
 - Exactly one core `assignment` (one project per course).
 - `rubric` weights sum to `1.0` (platform rejects otherwise with `422`).
-- Every `milestone_spec` has a unique `milestone_key` AND an `evaluation_template` with
+- Every `stage_spec` (legacy alias: `milestone_spec`) has a unique `stage_key` (legacy alias: `milestone_key`) AND an `evaluation_template` with
   non-empty `dimensions` + `core_comment_prompt` (publish gate `_validate_framework`).
+- `submission_fields` contains only domain fields of the nine allowed types and has at most three `required: true` fields; AI collaboration uses `ai_collab_requirement` and is stored in `Submission.content.ai_collab`.
 - Every milestone's `submission_requirements` includes the **AI interaction log/brief** and the
   participant's **analysis/reflection** as `required: true` deliverables.
 - ≥2 milestones, ≥3 rubric criteria.
@@ -270,7 +288,7 @@ structure identical to `course.json` above plus package files:
 <course-package>/                     # zip root or content/course-packages/<slug>/
 ├── course.json                       # manifest (this contract; chapters use content_file)
 ├── chapters/*.md                     # chapter notes referenced by chapters[].content_file
-├── guides/*.md                       # milestone process guides referenced by milestone_specs[].guide_file
+├── guides/*.md                       # stage process guides referenced by stage_specs[].guide_file (legacy: milestone_specs[])
 └── resources/**                      # images / examples / templates referenced by resources[].file (package_file)
 ```
 
@@ -279,7 +297,7 @@ Rules:
 - `content_file` / `guide_file` / `resources[].file` are package-relative paths; the file MUST exist in the package (missing → import 422).
 - Markdown relative references inside `chapters/*.md` / `guides/*.md` (images, media, files) are auto-collected as package assets and rewritten to `/api/v1/assets/{id}/raw`. Resolution is **markdown-standard**: relative to the referencing file's directory first (`./images/x.png` from `chapters/01.md` → `chapters/images/x.png`), with package-root-relative paths as fallback; `./x` and `x` deduplicate to one asset. Unresolvable refs stay as-is (external links allowed).
 - **Media writing contract**: `![alt](path)` renders as `<img>` — images only. Audio/video MUST be written as HTML tags (`<video controls src="media/clip.mp4"></video>`, `<audio controls src="media/narr.mp3"></audio>`); they are collected, uploaded, and sanitized the same way (allowed: `.mp4` `.mp3`).
-- `thinking_requirement` / `steps` / `checklist` ride along inside `milestone_specs` exactly as in single JSON; the import pipeline treats them as opaque JSON (no package files needed).
+- `thinking_requirement` / `ai_collab_requirement` / `steps` / `checklist` ride along inside `stage_specs` (legacy alias: `milestone_specs`) exactly as in single JSON; the import pipeline treats them as opaque JSON (no package files needed).
 - Optional publish info rides in the manifest root: `tags` / `preparation_note` / `sessions[]` (see §1). All are optional — a bare manifest imports as a pure draft with zero publish info. `sessions[]` is validated on import (dates without schedule times → 422 Chinese error). The preparation **tool checklist** references platform note documents and can therefore NOT live in a package — configure it post-import via GUI (`课程管理 → 课前准备`) or `PUT /api/v1/courses/{id}/preparations`.
 - Publication gates (all verified server-side at publish): ≥1 期次, capacity > 0, mentor accepted + owner/navigator dual confirm, evaluation framework complete (1 core project, ≥2 milestones with evaluation templates). A package carrying `sessions[]` clears the 期次 gate on import.
 - Zip: one `course.json` at package root (a nested folder containing it is auto-detected); absolute paths and `..` escapes are rejected.

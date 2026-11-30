@@ -1,31 +1,33 @@
 # AI 协作裁决（E 原语）：比"用了什么工具"重要一百倍
 
 > 里程碑提交里除了项目相关数据，**必须有 AI 使用相关数据**，而且权重更高。
-> 但记录的不是工具日志，是**人机协作里的判断**。
+> 但记录的不是工具日志，是**人机协作里的判断**。平台通过 `ai_collab_requirement` 收集这项证据，并写入 `Submission.content.ai_collab`；它不占 `submission_fields`。
 
-## 1. 一条字段，五个子项
+## 1. E 证据：五个判断子项
 
-用一个 `group_list` 收全部，子字段只能是 `text` / `textarea`：
+平台层配置示例（`submission_fields` 仅保留领域交付与判断字段，最多 3 个 required）：
+
+```jsonc
+"ai_collab_requirement": {
+  "require_on_formal_submit": true,
+  "min_items": 1,
+  "max_items": 2
+}
+```
+
+每条 `content.ai_collab` 判断记录保留以下五个子项。前三项必填，后两项为可选深化项：
 
 ```jsonc
 {
-  "key": "ai_collab",
-  "title": "AI 协作裁决",
-  "type": "group_list",
-  "required": true,
-  "min_items": 1,
-  "max_items": 2,
-  "layout": "cards",
-  "guidance": "记的是你的判断，不是工具日志。工具名、次数、时长不算数据。",
-  "fields": [
-    { "key": "intent",     "title": "我向 AI 要什么，为什么（原动力）", "type": "textarea", "required": true },
-    { "key": "options",    "title": "AI 给出几个方案／几条路（各自要点）", "type": "textarea", "required": true },
-    { "key": "choice",     "title": "我选了哪个、为什么、放弃了哪个", "type": "textarea", "required": true },
-    { "key": "prediction", "title": "我预期它会在哪对、在哪会错", "type": "textarea", "required": true },
-    { "key": "verify",     "title": "我怎么验的（问真人／查数据／实测／找反例）+ 结果", "type": "textarea", "required": true }
-  ]
+  "intent": "我向 AI 要什么，为什么（原动力）",
+  "options": "AI 给出几个方案／几条路（各自要点）",
+  "choice": "我选了哪个、为什么、放弃了哪个",
+  "prediction": "我预期它会在哪对、在哪会错",
+  "verify": "我怎么验的（问真人／查数据／实测／找反例）+ 结果"
 }
 ```
+
+记录表单中 `intent`、`options`、`choice` 必须填写；`prediction`、`verify` 可以留空。不要把这五项建成 `submission_fields`，也不要因为平台字段上限删掉 E 的判断语义。
 
 ## 2. 为什么是这五项
 
