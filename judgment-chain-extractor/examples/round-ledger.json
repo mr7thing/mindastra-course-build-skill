@@ -1,0 +1,59 @@
+{
+  "session": {
+    "source": "chat",
+    "title": "给老厂房改造选结构方案",
+    "started_at": null
+  },
+  "declared_intent": {
+    "text": "我想在不动承重结构的前提下，把 800 平米的旧厂房改成社区工坊；我最担心的是消防和预算。",
+    "written_by": "human",
+    "written_before_extraction": true
+  },
+  "rounds": [
+    {
+      "n": 1,
+      "human_ask": "帮我列出三种改造老厂房的结构做法，各自的造价区间和审批难度。",
+      "ai_response": "给了三种：①保留原结构+局部加固 ②内部加建轻钢夹层 ③整体拆除重建。附了粗略造价区间。",
+      "human_reaction": {
+        "type": "ask_more",
+        "note": "我不信③的造价，它把拆除和清运算漏了。"
+      },
+      "judgment": {
+        "present": true,
+        "kind": "evidence",
+        "quote": "我不信③的造价，它把拆除和清运算漏了。"
+      },
+      "evidence_anchor": null
+    },
+    {
+      "n": 2,
+      "human_ask": "把拆除和清运单独算一遍，再给我一次总价。",
+      "ai_response": "补了拆除与清运，总价上浮约 18%。",
+      "human_reaction": {
+        "type": "reject",
+        "note": "③否掉：超出预算上限，而且重建要重新走规划审批。"
+      },
+      "judgment": {
+        "present": true,
+        "kind": "tradeoff",
+        "quote": "③否掉：超出预算上限，而且重建要重新走规划审批。"
+      },
+      "evidence_anchor": "造价员口头报价：拆除+清运约 120 元/㎡"
+    },
+    {
+      "n": 3,
+      "human_ask": "①和②在消防上分别卡在哪？",
+      "ai_response": "①需要重新计算疏散宽度；②夹层会改变防火分区，触发重新报批。",
+      "human_reaction": {
+        "type": "adopt",
+        "note": "选①：消防代价最小，且不动结构。"
+      },
+      "judgment": {
+        "present": true,
+        "kind": "framing",
+        "quote": "选①：消防代价最小，且不动结构。"
+      },
+      "evidence_anchor": "消防审图意见（2026-12-10 窗口咨询）：夹层触发重新报批"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "thinking.problem_statement": ["r1"],
+  "thinking.key_basis": ["r2", "r3"],
+  "thinking.alternatives[0].why_not": ["r2"],
+  "thinking.alternatives[1].why_not": ["r3"],
+  "ai_collab[0].intent": ["r1"],
+  "ai_collab[0].options": ["r1"],
+  "ai_collab[0].choice": ["r2", "r3"],
+  "ai_collab[0].prediction": ["r1"],
+  "ai_collab[0].verify": ["r2", "r3"],
+  "gaps": []
+}
