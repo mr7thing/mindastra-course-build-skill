@@ -4,7 +4,7 @@ Emit the confirmed course design as an **importable MindNexus platform course JS
 The platform JSON schema authority is `docs/course-json-format.md`; the publish gate
 requires every stage spec to carry `stage_key` + an `evaluation_template`
 (`dimensions` + `core_comment_prompt`). `stage_specs` / `stage_key` are canonical;
-`milestone_specs` / `milestone_key` are accepted legacy aliases. Validate the emit against that gate before handing off.
+Validate the emit against that gate before handing off.
 
 内容仓同时要求两套可互相校验的产物：可导入平台的 `course.json` + zip，以及可直接推送
 Forgejo/GitHub 课程仓库的 `course-repo-v1` 目录树（`course.yaml` / `chapters/` /
@@ -58,12 +58,12 @@ Forgejo/GitHub 课程仓库的 `course-repo-v1` 目录树（`course.yaml` / `cha
       "title": "Project title",
       "description": "Project purpose",
       "input_materials": [],                 // optional list[dict]; do not use raw strings
-      "stage_specs": [                       // canonical name; legacy alias: milestone_specs
+      "stage_specs": [                       // canonical name
         {
-          "stage_key": "goal_define",       // canonical; legacy alias milestone_key; ^[a-z][a-z0-9_]*$
+          "stage_key": "goal_define",       // canonical; ^[a-z][a-z0-9_]*$
           "review_skill": "platform/review-stage-template@v1",  // required: 可移植 <namespace>/<slug>@<tag>；tag 不可为 latest/main
-          "title": "Milestone title",
-          "description": "Milestone purpose + artifact",
+          "title": "阶段标题",
+          "description": "阶段目标与交付物",
           "rules": ["acceptance rule 1"],   // at least 1; always include: submit AI interaction log/brief + participant analysis/reflection
           "steps": [                        // learner-side execution scaffolding (3-7; optional but recommended)
             { "order_index": 1, "title": "Step title", "description": "What to do",
@@ -79,7 +79,7 @@ Forgejo/GitHub 课程仓库的 `course-repo-v1` 目录树（`course.yaml` / `cha
           "checklist": [                    // ≥1 item; self-check before formal submission
             { "text": "Checklist item", "required": true }
           ],
-          "thinking_requirement": {         // optional; structured decision evidence gate
+          "thinking_requirement": {         // REQUIRED: structured decision evidence gate
             "require_on_process_draft": false,
             "require_on_formal_submit": true,   // default recommendation for real projects
             "required_fields": ["problem_statement", "key_basis"]
@@ -92,7 +92,7 @@ Forgejo/GitHub 课程仓库的 `course-repo-v1` 目录树（`course.yaml` / `cha
           "submission_fields": [             // domain deliverables/judgments only; max 3 required fields
             { "key": "artifact", "title": "Project artifact", "type": "markdown", "required": true }
           ],
-          "guide_file": "guides/milestone-key-1.md",  // optional: milestone detailed process guide (package file)
+          "guide_file": "guides/stage-key-1.md",  // optional: 阶段过程指南（包内文件）
           "evaluation_template": {          // REQUIRED by publish gate
             "dimensions": [                 // ← derived from Assessment Bundle dimension
               { "key": "dim_key", "title": "Dimension name", "weight": 60,   // 整数权重；阶段内合计 100
@@ -102,7 +102,7 @@ Forgejo/GitHub 课程仓库的 `course-repo-v1` 目录树（`course.yaml` / `cha
                 ],
                 "agent_indicators": ["agent-checkable criterion 1", "agent-checkable criterion 2"]
               },
-              { "key": "decision_quality",  // RECOMMENDED thinking-evidence dimension (when thinking_requirement set)
+              { "key": "decision_quality",  // REQUIRED thinking-evidence dimension
                 "title": "思考证据质量", "weight": 40,   // 与上面一维合计 100
                 "levels": [
                   {"level": 1, "label": "未达标", "indicator": "决策说明缺失或与交付无关（空话/套话）"},
@@ -121,7 +121,7 @@ Forgejo/GitHub 课程仓库的 `course-repo-v1` 目录树（`course.yaml` / `cha
           }
         }
       ],
-      "submission_requirements": [          // required deliverables; every milestone also requires AI log + reflection
+      "submission_requirements": [          // required deliverables; every stage also requires AI log + reflection
         { "title": "deliverable", "required": true },
         { "title": "AI interaction log/brief", "required": true },
         { "title": "Participant analysis/reflection", "required": true }
@@ -141,7 +141,7 @@ Forgejo/GitHub 课程仓库的 `course-repo-v1` 目录树（`course.yaml` / `cha
       "submission_mode": "none|reflection|text|link|attachment",
       "chapter_title": "Must exactly match one chapters[].title (anchor)",
       "required": false,                          // practices are for learning; default optional
-      "contributes_to_milestone_key": null,       // definition-level hint only, no data binding
+      "contributes_to_stage_key": null,       // definition-level hint only, no data binding
       "expected_artifact": "Short description of the practice output",
       "ai_feedback_template": { "focus": "What the AI feedback should check" }
     }
@@ -157,10 +157,23 @@ At most `MAX_REQUIRED_SUBMISSION_FIELDS = 3` fields may have `required: true`; m
 
 `assignments[].input_materials`, when present, is a list of objects (`list[dict]`), not raw strings. `submission_requirements`, when present, is likewise an array of objects.
 
-## 1.1 Optional interaction layer (2026-10-19)
+## 1.1 Guided interaction layer（必须覆盖每个练习与阶段）
 
-`practices[].interaction` and `assignments[].stage_specs[].interaction` (legacy alias: `milestone_specs[].interaction`) MAY define a guidance layer.
+`practices[].interaction` 与 `assignments[].stage_specs[].interaction` **都必须存在并启用**（2026-12-27 内容质量要求）：
+`schema_version=1`、`enabled=true`、`default_mode="guided"`、`steps` ≥3、至少一个带**内联
+`prompt.text`** 的 `ai_guided: true` 步骤、`fallback.text` 非空；不得使用旧术语「里程碑 / milestone」。
 It never changes `submission_mode`; final artifacts still use the existing mode / `submission_fields`.
+
+- **练习**：必须含 `judgment_trace` 步骤（`ai_guided: true` + 内联 prompt.text，引导记录问题/依据/放弃方向）；
+  `interaction.submission.mode` 必须等于练习的 `submission_mode`；练习不支持 `maps_to`。
+- **阶段**：必须含 `judgment_evidence` 步骤（`ai_guided: true` + 内联 prompt.text），引导收集
+  `content.thinking`（`problem_statement` / `key_basis` / `alternatives`）与 `content.ai_collab`
+  （`intent` / `options` / `choice` / `prediction` / `verify`）；步骤应来自本阶段标题、说明、验收规则与
+  交付字段，不能是通用占位文案。`thinking_requirement`（formal=true，required_fields 含
+  `problem_statement` + `key_basis`）与 `ai_collab_requirement`（formal=true）必须开启。
+- **评分维度**：`evaluation_template.dimensions` 必须含 `decision_quality`（思考证据质量，1–4 级 +
+  `agent_indicators`）；阶段 `rules` 与 `checklist` 必须要求提交结构化思考证据，`core_comment_prompt`
+  必须评价思考证据层。
 
 ```jsonc
 "prompts": [                              // optional registry; ref-target for interaction steps
@@ -180,7 +193,7 @@ It never changes `submission_mode`; final artifacts still use the existing mode 
           "options": [{ "id": "a", "label": "生活方式" }, { "id": "b", "label": "空间叙事" }],
           "allow_other": true,
           "ai_guided": false,
-          "prompt": { "ref": "prompt:material_diagnosis@1" }   // or { "text": "..." }
+          "prompt": { "text": "可直接复制的提示词…" }   // 推荐内联；ref 仅作兼容
         }
       ],
       "fallback": { "text": "AI 引导暂不可用时的静态说明" },
@@ -203,12 +216,14 @@ boolean; each `prompt` has non-empty `text` or a `prompt:<key>@<version>` ref re
 `reflection.fields[].type` ∈ `single_select|confirm|textarea` (single_select needs non-empty options);
 `submission.mode` ∈ five values; `fields[].generation` ∈ `text|image|audio|video`.
 
-Design gates (deterministic auditor enforces; 2026-10-21): `enabled: true` requires `fallback.text`;
-every step carries a non-empty `question` and is executable (options, `allow_other`, or `ai_guided`).
-`steps[].maps_to` (optional, **milestone interaction only**) names a `key` in the same milestone's
+Design gates (deterministic auditor enforces): `enabled: true` requires `fallback.text`;
+every step carries a non-empty `question` and is executable (options, `allow_other`, or `ai_guided`);
+每个练习/阶段必须有 ≥3 步且至少一个 `ai_guided` 带内联 prompt.text；阶段必须有 `judgment_evidence`，
+练习必须有 `judgment_trace`。
+`steps[].maps_to` (optional, **stage interaction only**) names a `key` in the same stage's
 `submission_fields`; the runner pre-fills blank fields from the step answers (choice label or "other"
 text; multiple steps mapping to one field join with newline). Practices do not support `maps_to` in
-v1 — the practice trace stays an experience record, cited into milestone submissions via the manual
+v1 — the practice trace stays an experience record, cited into stage submissions via the manual
 `practice_refs` channel.
 
 ## 2. Mapping From Design Contracts
@@ -216,20 +231,20 @@ v1 — the practice trace stays an experience record, cited into milestone submi
 | Skill contract (design) | Platform course JSON |
 |---|---|
 | `Project.project_title/purpose` | `assignments[].title/description` |
-| `Project.milestones[].milestone_key/title/purpose/artifact` | `stage_specs[].stage_key/title/description` (`milestone_specs[].milestone_key` legacy alias; + `rules` from `artifact.quality`/`evidence_gate`) |
-| `Project.milestones[].mandatory_submissions` (`ai_interaction_log_brief`, `participant_analysis_reflection`) | `stage_specs[].rules` + `assignments[].submission_requirements[]` (always `required: true`) |
-| `Project.milestones[].steps` | `stage_specs[].steps` (learner-side execution scaffolding; 3–7 steps, 0–3 resources each) |
-| `Project.milestones[].checklist` | `stage_specs[].checklist` (≥1 self-check item before formal submission) |
-| `Project.milestones[].thinking_requirement` | `stage_specs[].thinking_requirement` (optional structured decision-evidence gate) |
+| `Project.stages[].stage_key/title/purpose/artifact` | `stage_specs[].stage_key/title/description` (+ `rules` from `artifact.quality`/`evidence_gate`) |
+| `Project.stages[].mandatory_submissions` (`ai_interaction_log_brief`, `participant_analysis_reflection`) | `stage_specs[].rules` + `assignments[].submission_requirements[]` (always `required: true`) |
+| `Project.stages[].steps` | `stage_specs[].steps` (learner-side execution scaffolding; 3–7 steps, 0–3 resources each) |
+| `Project.stages[].checklist` | `stage_specs[].checklist` (≥1 self-check item before formal submission) |
+| `Project.stages[].thinking_requirement` | `stage_specs[].thinking_requirement` (required structured decision-evidence gate) |
 | `Assessment Bundle.capability_matrix.dimensions[].dimension_key/name` | `evaluation_template.dimensions[]` + `rubric[].criterion` |
-| `Assessment Bundle.milestone_templates[].core_comment_prompt` | `evaluation_template.core_comment_prompt` |
+| `Assessment Bundle.stage_templates[].core_comment_prompt` | `evaluation_template.core_comment_prompt` |
 | `final_deliverable` / `success_evidence` | `submission_requirements[]` |
-| training modules / classroom exercises / spaced-review drills | `practices[]` (never milestones; never part of the evaluation chain) |
+| training modules / classroom exercises / spaced-review drills | `practices[]` (never stages; never part of the evaluation chain) |
 | learning nodes / source coverage | `lessons[]` chapters |
 | knowledge / engineering-method / tool-usage content | `lessons[]` chapters (group by kind) |
 
 `steps`/`checklist`/`resources` are **learner-side scaffolding**: they tell the participant *how* to work
-through a milestone and what to self-check before submitting. They never replace `rules` (acceptance
+through a stage and what to self-check before submitting. They never replace `rules` (acceptance
 criteria) or `submission_requirements` (AI interaction log/brief + participant analysis/reflection are
 always `required: true`). The evaluation and submission authority is unchanged.
 
@@ -242,7 +257,7 @@ thinking is the short decision layer ("why this, what was dropped"), reflection 
 narrative layer ("what was done, what AI contributed").
 
 Group `lessons[]` by three kinds: **knowledge** (concepts), **engineering method** (how-to), and
-**tool usage** (how to use each tool). A complete course has project milestones (the PBL path)
+**tool usage** (how to use each tool). A complete course has project stages (the PBL path)
 plus teaching chapters of these kinds; if a kind is absent, state why.
 
 `evaluation_template.dimensions[].weight` is a required **integer** weight and must sum to
@@ -265,25 +280,27 @@ plus teaching chapters of these kinds; if a kind is absent, state why.
 - `id`/`title` present; `lessons` and `assignments` arrays valid.
 - Exactly one core `assignment` (one project per course).
 - `rubric` weights sum to `1.0` (platform rejects otherwise with `422`); stage `evaluation_template.dimensions[].weight` are integers summing to `100`.
-- Every `stage_spec` (legacy alias: `milestone_spec`) has a unique `stage_key` (legacy alias: `milestone_key`) AND an `evaluation_template` with
+- Every `stage_spec` has a unique `stage_key` AND an `evaluation_template` with
   non-empty `dimensions` + `core_comment_prompt` (publish gate `_validate_framework`).
+- Every stage enables `thinking_requirement` (formal=true, required_fields含 `problem_statement` + `key_basis`) and `ai_collab_requirement` (formal=true); `evaluation_template.dimensions` 必须含 `decision_quality`（1–4 级 + `agent_indicators`），`core_comment_prompt` / `rules` / `checklist` 必须要求并评价思考证据。
+- Every practice and every stage has a guided `interaction`（enabled=true、default_mode=guided、≥3 步、至少一个带内联 `prompt.text` 的 `ai_guided` 步骤、`fallback.text`）；练习含 `judgment_trace` 且 `interaction.submission.mode == submission_mode`；阶段含 `judgment_evidence`；交互内不得出现旧术语「里程碑 / milestone」，内容/指南/章节统称「阶段（stage）」。
 - Every stage spec carries `review_skill` (`<namespace>/<slug>@<tag>`, explicit immutable tag; default template `platform/review-stage-template@v1`).
 - Every chapter/practice carries a stable `chapter_key` / `practice_key` (`^[a-z0-9][a-z0-9_-]*$`, unique in course); these become repo filenames.
 - `submission_fields` contains only domain fields of the nine allowed types and has at most three `required: true` fields; AI collaboration uses `ai_collab_requirement` and is stored in `Submission.content.ai_collab`.
-- Every milestone's `submission_requirements` includes the **AI interaction log/brief** and the
+- Every stage's `submission_requirements` includes the **AI interaction log/brief** and the
   participant's **analysis/reflection** as `required: true` deliverables.
-- ≥2 milestones, ≥3 rubric criteria.
+- ≥2 stages, ≥3 rubric criteria.
 - When `steps` is present: 3–7 entries with ascending `order_index`; when `checklist` is present:
   ≥1 entry. These fields are optional scaffolding — an absent `steps`/`checklist` must not break
   import or the publish gate (the platform treats them as opaque JSON in `deliverable_spec`).
-- `thinking_requirement` is optional and opaque to import/publish; `required_fields` entries must be
-  a subset of `problem_statement | key_basis` (MVP).
+- `thinking_requirement` is required for every stage (opaque to import/publish); `required_fields` entries must be
+  a subset of `problem_statement | key_basis` (MVP) and must include both.
 - When `practices` is present: every `kind` ∈ `experience|training|evidence`, every
   `submission_mode` ∈ `none|reflection|text|link|attachment`, every `chapter_title` exactly matches
   one `chapters[].title` (unresolved anchors import as unlinked practices — a quality failure),
-  `contributes_to_milestone_key` (when set) matches a real `milestone_key`, and no practice carries
+  `contributes_to_stage_key` (when set) matches a real `stage_key`, and no practice carries
   an `id` (packages with platform ids are rejected with 422).
-- **Author-grade content (rule 16):** semantic milestone keys (no `m_xxxx` hex slugs); every step has
+- **Author-grade content (rule 16):** semantic stage keys (no `m_xxxx` hex slugs); every step has
   a concrete `description` + `estimated_minutes`; dimension `key`s match `^[a-z][a-z0-9_]*$` (titles may
   stay in the course language); `agent_indicators` are concrete checkable questions, never
   "`<title>`是否达成" templates; chapters carry `summary` + `duration_minutes`; in a course package,
@@ -308,7 +325,7 @@ structure identical to `course.json` above plus package files:
 <course-package>/                     # zip root or course-packages/<slug>/ (content repo)
 ├── course.json                       # manifest (this contract; chapters use content_file)
 ├── chapters/*.md                     # chapter notes referenced by chapters[].content_file
-├── guides/*.md                       # stage process guides referenced by stage_specs[].guide_file (legacy: milestone_specs[])
+├── guides/*.md                       # 阶段过程指南，由 stage_specs[].guide_file 引用
 └── resources/**                      # images / examples / templates referenced by resources[].file (package_file)
 ```
 
@@ -332,9 +349,9 @@ Rules:
 - `content_file` / `guide_file` / `resources[].file` are package-relative paths; the file MUST exist in the package (missing → import 422).
 - Markdown relative references inside `chapters/*.md` / `guides/*.md` (images, media, files) are auto-collected as package assets and rewritten to `/api/v1/assets/{id}/raw`. Resolution is **markdown-standard**: relative to the referencing file's directory first (`./images/x.png` from `chapters/01.md` → `chapters/images/x.png`), with package-root-relative paths as fallback; `./x` and `x` deduplicate to one asset. Unresolvable refs stay as-is (external links allowed).
 - **Media writing contract**: `![alt](path)` renders as `<img>` — images only. Audio/video MUST be written as HTML tags (`<video controls src="media/clip.mp4"></video>`, `<audio controls src="media/narr.mp3"></audio>`); they are collected, uploaded, and sanitized the same way (allowed: `.mp4` `.mp3`).
-- `thinking_requirement` / `ai_collab_requirement` / `steps` / `checklist` ride along inside `stage_specs` (legacy alias: `milestone_specs`) exactly as in single JSON; the import pipeline treats them as opaque JSON (no package files needed).
+- `thinking_requirement` / `ai_collab_requirement` / `steps` / `checklist` ride along inside `stage_specs` exactly as in single JSON; the import pipeline treats them as opaque JSON (no package files needed).
 - Optional publish info rides in the manifest root: `tags` / `preparation_note` / `sessions[]` (see §1). All are optional — a bare manifest imports as a pure draft with zero publish info. `sessions[]` is validated on import (dates without schedule times → 422 Chinese error). The preparation **tool checklist** references platform note documents and can therefore NOT live in a package — configure it post-import via GUI (`课程管理 → 课前准备`) or `PUT /api/v1/courses/{id}/preparations`.
-- Publication gates (all verified server-side at publish): ≥1 期次, capacity > 0, mentor accepted + owner/navigator dual confirm, evaluation framework complete (1 core project, ≥2 milestones with evaluation templates). A package carrying `sessions[]` clears the 期次 gate on import.
+- Publication gates (all verified server-side at publish): ≥1 期次, capacity > 0, mentor accepted + owner/navigator dual confirm, evaluation framework complete (1 core project, ≥2 stages with evaluation templates). A package carrying `sessions[]` clears the 期次 gate on import.
 - Zip: one `course.json` at package root (a nested folder containing it is auto-detected); absolute paths and `..` escapes are rejected.
 - Platform entry points: single JSON → `POST /api/v1/courses/import`; package zip → `POST /api/v1/courses/import-package`. Full design: `docs/COURSE_PACKAGE_IMPORT_DESIGN.md`.
 - Course repo push: `course-repos/<slug>/` → Forgejo/GitHub 课程仓库 `main`；平台 webhook 编译 draft，打 tag 才物化到学员可见内容。
