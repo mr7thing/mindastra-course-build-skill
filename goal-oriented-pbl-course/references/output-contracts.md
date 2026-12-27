@@ -4,7 +4,7 @@ Use these contracts when the host environment accepts JSON or when deterministic
 
 > **To emit an importable MindNexus platform course JSON**, read
 > `references/platform-course-json.md` (maps these design contracts to the platform
-> `course-json-format.md`, including the 08-06 publish gate `milestone_key` +
+> `course-json-format.md`, including the 08-06 publish gate `stage_key` +
 > `evaluation_template`). Golden example: `content/course_opening_guide.json`；
 > 平台课程仓库产物示例：`../mindastra-content/course-repos/westlake-ip-card-design/`。
 
@@ -60,9 +60,9 @@ constraints
 {
   "project_title": "Project name",
   "project_purpose": "Capability and real-world purpose",
-  "milestones": [
+  "stages": [
     {
-      "milestone_key": "collect_evidence",
+      "stage_key": "collect_evidence",
       "title": "Build an evidence sample",
       "purpose": "Create analyzable real material",
       "artifact": {
@@ -139,15 +139,15 @@ external
 
 Validation:
 
-- `milestone_key` matches `^[a-z][a-z0-9_]*$` and is unique.
-- Every milestone has a non-empty artifact type and description.
-- Every milestone lists `ai_interaction_log_brief` and `participant_analysis_reflection` in `mandatory_submissions` (or in `evidence_gate.required_items`).
+- `stage_key` matches `^[a-z][a-z0-9_]*$` and is unique.
+- Every stage has a non-empty artifact type and description.
+- Every stage lists `ai_interaction_log_brief` and `participant_analysis_reflection` in `mandatory_submissions` (or in `evidence_gate.required_items`).
 - The participant's analysis/reflection covers: what the AI contributed, what they judged and changed, their self-calibration (expected vs. delivered level), and any anti-patterns they caught in their own or the AI's work.
 - Dependencies reference known keys, do not repeat, do not reference self, and form no cycles.
 - `blocking=true` requires a non-empty `blocking_reason`.
-- **Process scaffolding (optional per milestone, strongly recommended):** `steps` has 3–7 entries with ascending `order_index`; `checklist` has at least 1 entry; each step carries 0–3 `resources` of an allowed type. Scaffolding is the learner-side "how to do it" — it never replaces `evidence_gate`/`mandatory_submissions` (the acceptance and submission authority).
-- **Thinking evidence (optional per milestone):** `thinking_requirement` declares the structured decision-evidence gate: `require_on_process_draft` / `require_on_formal_submit` and a `required_fields` subset of `problem_statement | key_basis`. When required, the matching submission carries a `thinking` object — `problem_statement`, `key_basis`, optional `alternatives[]` (`{title, why_not}`). This is the short **decision layer** ("why this, what was dropped"); it complements the narrative reflection (`ai_interaction_log_brief` + `participant_analysis_reflection`) already mandatory above, never replaces it.
-- **AI collaboration evidence (platform layer):** configure `ai_collab_requirement` on the milestone. The platform collects this evidence as `Submission.content.ai_collab`; do not add `ai_collab`, AI logs, or reflection metadata to `submission_fields`. `submission_fields` is for domain deliverables/judgments only and is limited to three required domain fields.
+- **Process scaffolding (optional per stage, strongly recommended):** `steps` has 3–7 entries with ascending `order_index`; `checklist` has at least 1 entry; each step carries 0–3 `resources` of an allowed type. Scaffolding is the learner-side "how to do it" — it never replaces `evidence_gate`/`mandatory_submissions` (the acceptance and submission authority).
+- **Thinking evidence (optional per stage):** `thinking_requirement` declares the structured decision-evidence gate: `require_on_process_draft` / `require_on_formal_submit` and a `required_fields` subset of `problem_statement | key_basis`. When required, the matching submission carries a `thinking` object — `problem_statement`, `key_basis`, optional `alternatives[]` (`{title, why_not}`). This is the short **decision layer** ("why this, what was dropped"); it complements the narrative reflection (`ai_interaction_log_brief` + `participant_analysis_reflection`) already mandatory above, never replaces it.
+- **AI collaboration evidence (platform layer):** configure `ai_collab_requirement` on the stage. The platform collects this evidence as `Submission.content.ai_collab`; do not add `ai_collab`, AI logs, or reflection metadata to `submission_fields`. `submission_fields` is for domain deliverables/judgments only and is limited to three required domain fields.
 
 ## Assessment Bundle
 
@@ -160,7 +160,7 @@ Validation:
         "name": "Evidence reasoning",
         "observable_behaviors": ["Separates observation, interpretation, and hypothesis"],
         "required_evidence": ["Redacted sample", "Coding table"],
-        "milestone_keys": ["collect_evidence", "diagnose_bias"],
+        "stage_keys": ["collect_evidence", "diagnose_bias"],
         "minimum_level": "competent",
         "levels": [
           {"level": 1, "label": "未达标", "indicator": "Observation and interpretation are mixed"},
@@ -171,11 +171,11 @@ Validation:
         "agent_indicators": ["Does the artifact separate observation from interpretation?", "Is each claim cited to evidence?"]
       }
     ],
-    "final_synthesis_rules": ["The final artifact cites evidence from all blocking milestones"]
+    "final_synthesis_rules": ["The final artifact cites evidence from all blocking stages"]
   },
-  "milestone_templates": [
+  "stage_templates": [
     {
-      "milestone_key": "collect_evidence",
+      "stage_key": "collect_evidence",
       "evidence_gate": {
         "required_items": [
           "Accessible artifact",
@@ -209,16 +209,16 @@ Validation:
 Validation:
 
 - Capability dimension keys are unique.
-- Every dimension has observable behavior, required evidence, milestone mappings, and a minimum level.
-- Every project milestone has exactly one template; no unknown milestone keys exist.
+- Every dimension has observable behavior, required evidence, stage mappings, and a minimum level.
+- Every project stage has exactly one template; no unknown stage keys exist.
 - Template dimension keys exist in the matrix.
-- Every matrix dimension appears in at least one milestone template.
+- Every matrix dimension appears in at least one stage template.
 - Each evidence gate has at least one required item; every evidence gate must require the **AI interaction log/brief** and the participant's **analysis/reflection** alongside the artifact.
 - Each assessment dimension has all four non-empty level indicators and at least one evidence prompt.
 - Dimension indicators are grounded in combined evidence: at least two of restating in own words, correcting errors, variant questions, implementation, material reorganization, or project application (see `references/mastery-rubric.md`).
 - Each template has artifact quality criteria, a core comment prompt, and a revision prompt.
 - Design-layer assessment contracts do not emit total-score or average-score fields; numeric reporting must not determine badge issuance automatically. Platform JSON bridge fields (`evaluation_template.dimensions[].weight` integer sum 100 per stage, `rubric[].weight` 0–1 sum 1.0) are documented in `references/platform-course-json.md`; they express dimension importance only, never an automatic pass/grade.
-- **Thinking-evidence dimension (when `thinking_requirement` is set on the milestone):** the template MUST include a `decision_quality`-style dimension whose level indicators and `evidence_prompts` judge the structured thinking layer — `problem_statement` (specific, bound to this delivery), `key_basis` (real basis: feedback/constraint/principle/case, not slogans), `alternatives` (concrete abandoned directions with reasons). AI pre-scoring and the mentor review both score it; the core comment must address it (authenticity, alignment with the artifact), so the platform can tell "did the work" from "thought about it".
+- **Thinking-evidence dimension (when `thinking_requirement` is set on the stage):** the template MUST include a `decision_quality`-style dimension whose level indicators and `evidence_prompts` judge the structured thinking layer — `problem_statement` (specific, bound to this delivery), `key_basis` (real basis: feedback/constraint/principle/case, not slogans), `alternatives` (concrete abandoned directions with reasons). AI pre-scoring and the mentor review both score it; the core comment must address it (authenticity, alignment with the artifact), so the platform can tell "did the work" from "thought about it".
 
 ## Learning Dependency
 
@@ -226,7 +226,7 @@ Validation:
 {
   "dependency_key": "conversation_coding_method",
   "capability_gap": "Cannot reliably separate observation from interpretation",
-  "milestone_keys": ["diagnose_bias"],
+  "stage_keys": ["diagnose_bias"],
   "application_evidence": "The coding table separates facts, interpretations, and hypotheses",
   "content_priority": "required",
   "chapter_refs": []
@@ -243,7 +243,7 @@ Allowed priorities: `required`, `recommended`, `optional`.
   "source_fragment": "section:3",
   "classification": "method",
   "decision": "use",
-  "target_refs": ["milestone:diagnose_bias"],
+  "target_refs": ["stage:diagnose_bias"],
   "rationale": "Directly supports the diagnostic artifact",
   "requires_explicit_confirmation": false,
   "status": "confirmed"
@@ -260,13 +260,13 @@ Allowed decisions: `use`, `adapt`, `omit`, `supplement`.
   "hard_blockers": [
     {
       "code": "ai_log_missing",
-      "target_ref": "milestone:diagnose_bias",
-      "message": "The milestone submission has no AI interaction log/brief"
+      "target_ref": "stage:diagnose_bias",
+      "message": "The stage submission has no AI interaction log/brief"
     },
     {
       "code": "reflection_missing",
-      "target_ref": "milestone:diagnose_bias",
-      "message": "The milestone submission has no participant analysis/reflection"
+      "target_ref": "stage:diagnose_bias",
+      "message": "The stage submission has no participant analysis/reflection"
     }
   ],
   "quality_warnings": [],

@@ -402,7 +402,7 @@ def audit_assignment(m: dict, pkg: Path, rep: Report) -> list[str]:
 
     specs = a.get("stage_specs") or a.get("milestone_specs") or []
     if len(specs) < 2:
-        rep.err(f"里程碑数量={len(specs)}，须 ≥2")
+        rep.err(f"阶段数量={len(specs)}，须 ≥2")
     keys = [_stage_key(s) for s in specs]
     for i, s in enumerate(specs):
         k = _stage_key(s)
@@ -415,9 +415,9 @@ def audit_assignment(m: dict, pkg: Path, rep: Report) -> list[str]:
         if keys.count(k) > 1:
             rep.err(f"stage[{i}] stage_key 重复: {k}")
         if not s.get("title") or not s.get("description"):
-            rep.err(f"milestone[{i}] {k}: 缺少 title/description")
+            rep.err(f"stage[{i}] {k}: 缺少 title/description")
         if not (s.get("rules") or []):
-            rep.err(f"milestone[{i}] {k}: rules 为空（至少 1 条验收规则）")
+            rep.err(f"stage[{i}] {k}: rules 为空（至少 1 条验收规则）")
         audit_dimensions(s, i, rep)
         audit_review_skill(s, i, rep)
         audit_scaffold(s, i, pkg, rep)
@@ -634,9 +634,9 @@ def _audit_interaction(
             if not isinstance(mt, str) or not mt.strip():
                 rep.err(f"{stag}.maps_to 必须是非空字符串")
             elif field_keys is None:
-                rep.err(f"{stag}.maps_to 仅里程碑交互支持（练习交互 v1 不做字段映射）")
+                rep.err(f"{stag}.maps_to 仅阶段交互支持（练习交互 v1 不做字段映射）")
             elif mt not in field_keys:
-                rep.err(f"{stag}.maps_to 目标字段不存在：{mt}（须为同一里程碑 submission_fields 的 key）")
+                rep.err(f"{stag}.maps_to 目标字段不存在：{mt}（须为同一阶段 submission_fields 的 key）")
     # fallback 纪律：启用后 AI 不可用时学员仍须能凭静态步骤完成
     if cfg.get("enabled"):
         fb = cfg.get("fallback")
@@ -725,6 +725,10 @@ def audit(pkg: Path) -> Report:
     m, rep = loaded
     if not m.get("title"):
         rep.err("manifest 缺少 title")
+    from content_quality import audit_content_quality
+
+    for msg in audit_content_quality(pkg, m):
+        rep.err(msg)
     audit_ids(m, rep)
     titles = audit_chapters(m, pkg, rep)
     keys = audit_assignment(m, pkg, rep)
