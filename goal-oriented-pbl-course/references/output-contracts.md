@@ -5,7 +5,8 @@ Use these contracts when the host environment accepts JSON or when deterministic
 > **To emit an importable MindNexus platform course JSON**, read
 > `references/platform-course-json.md` (maps these design contracts to the platform
 > `course-json-format.md`, including the 08-06 publish gate `milestone_key` +
-> `evaluation_template`). Golden example: `content/course_opening_guide.json`.
+> `evaluation_template`). Golden example: `content/course_opening_guide.json`；
+> 平台课程仓库产物示例：`../mindastra-content/course-repos/westlake-ip-card-design/`。
 
 ## Project Contract
 
@@ -216,7 +217,7 @@ Validation:
 - Each assessment dimension has all four non-empty level indicators and at least one evidence prompt.
 - Dimension indicators are grounded in combined evidence: at least two of restating in own words, correcting errors, variant questions, implementation, material reorganization, or project application (see `references/mastery-rubric.md`).
 - Each template has artifact quality criteria, a core comment prompt, and a revision prompt.
-- Reject extra `weight`, total-score, or average-score fields unless the mentor explicitly enables a separate numeric reporting mode. Numeric reporting must not determine badge issuance automatically.
+- Design-layer assessment contracts do not emit total-score or average-score fields; numeric reporting must not determine badge issuance automatically. Platform JSON bridge fields (`evaluation_template.dimensions[].weight` integer sum 100 per stage, `rubric[].weight` 0–1 sum 1.0) are documented in `references/platform-course-json.md`; they express dimension importance only, never an automatic pass/grade.
 - **Thinking-evidence dimension (when `thinking_requirement` is set on the milestone):** the template MUST include a `decision_quality`-style dimension whose level indicators and `evidence_prompts` judge the structured thinking layer — `problem_statement` (specific, bound to this delivery), `key_basis` (real basis: feedback/constraint/principle/case, not slogans), `alternatives` (concrete abandoned directions with reasons). AI pre-scoring and the mentor review both score it; the core comment must address it (authenticity, alignment with the artifact), so the platform can tell "did the work" from "thought about it".
 
 ## Learning Dependency
