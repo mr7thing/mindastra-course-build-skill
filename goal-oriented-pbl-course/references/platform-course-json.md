@@ -373,4 +373,4 @@ Rules:
   2. 导入/上传课件 zip → `POST /api/v1/courses/{id}/courseware`（scope `courseware:write`；上传即草稿）→ `POST …/courseware/publish`（仅 FACILITATOR）；
   3. 课前准备工具清单（可选）：`PUT /api/v1/courses/{id}/preparations` `{"note": "…", "items": [{"document_id": "doc_…", "order_index": 0}]}`；
   4. 发布流程需 creator/导师双确认（GUI 或对应 command 端点），Agent 导入后以草稿态交付人工确认发布。
-- 课件制作规范另见本仓库姊妹技能 [`../interactive-courseware/SKILL.md`](../interactive-courseware/SKILL.md)。
+- 课件制作规范另见已归档技能 [`../achive/interactive-courseware/SKILL.md`](../achive/interactive-courseware/SKILL.md)。

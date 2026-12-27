@@ -6,14 +6,21 @@ Mindastra 课程建设技能集：把真实目标与手头资料，变成**可�
 
 ## 技能一览
 
-| 技能 | 用途 |
+| 现行技能 | 用途 |
 |---|---|
 | [`goal-oriented-pbl-course`](goal-oriented-pbl-course/) | 目标导向 PBL 建课：资料 → 课程契约 → 阶段 → 课程资料包（`course.json` + 章节 + 指南 + 附件） |
-| [`interactive-courseware`](interactive-courseware/) | 交互课件：零依赖 HTML 幻灯（zip），上传课程后在沙箱 iframe 内播放 |
-| [`course-coauthor`](course-coauthor/) | 竞赛 / 毕设指导课共研：命题解构 → 工作法与过程数据字段 → 课程笔记与案例，产出可导入平台的指导课资料包（章节 + 交互式阶段 + 练习 + 与命题原文） |
-| [`judgment-chain-extractor`](judgment-chain-extractor/) | 判断链提炼：从 AI 对话 / agent 会话 / 绘图迭代历史中逐轮记录「人提了什么、AI 回应什么、人的判断在哪」，产出可提交平台的 `thinking` + `ai_collab` + 出处 sidecar，带确定性校验 |
 
-四者分工明确：建课技能产出课程结构与资料包；课件技能为已有课程制作课堂演示交互课件；**竞赛/毕设指导技能**与导师共同把命题（策略单或毕设选题）变成一门"教怎么做"的指导课——章节讲知识与方法、阶段藏要求并用交互式引导、练习内嵌可复制提示词；**判断链提炼技能**不建课、不做课件，只做一件事——把人机协作的原始过程变成可核对、可提交的判断证据。
+本仓库现行维护的课程建设技能为 **`goal-oriented-pbl-course`**（对齐当前平台阶段/阶段证据/引导式交互要求）。
+
+## 已归档技能（`achive/`）
+
+以下历史技能已归档到 [`achive/`](achive/)，仅供追溯，不再随当前平台契约维护、不参与现行安装与审计：
+
+| 已归档技能 | 历史用途 |
+|---|---|
+| [`achive/interactive-courseware`](achive/interactive-courseware/) | 交互课件：零依赖 HTML 幻灯（zip），上传课程后在沙箱 iframe 内播放 |
+| [`achive/course-coauthor`](achive/course-coauthor/) | 竞赛 / 毕设指导课共研：命题解构 → 工作法与过程数据字段 → 课程笔记与案例 |
+| [`achive/judgment-chain-extractor`](achive/judgment-chain-extractor/) | 判断链提炼：逐轮记录判断链，产出 `thinking` + `ai_collab` + 出处 sidecar |
 
 ## 安装
 
@@ -21,9 +28,8 @@ Mindastra 课程建设技能集：把真实目标与手头资料，变成**可�
 git clone https://github.com/mr7thing/mindastra-course-build-skill.git
 cd mindastra-course-build-skill
 
-# 安装单个技能（各技能自包含安装器，按需选择）
+# 安装现行技能（各技能自包含安装器）
 ./goal-oriented-pbl-course/scripts/install-skill.sh claude-global
-./interactive-courseware/scripts/install-skill.sh claude-global
 # 目标亦可换：codex-global / openclaw-workspace / all-global / custom <dir>
 ```
 
@@ -74,11 +80,11 @@ python3 goal-oriented-pbl-course/scripts/audit_package.py <课程资料包目录
 │   │   ├── audit_package.py            #   确定性审计器（交付门禁）
 │   │   └── install-skill.sh            #   跨框架安装器
 │   └── agents/openai.yaml              #   Codex 适配元数据
-└── interactive-courseware/             # 交互课件技能
-    ├── SKILL.md                        #   沙箱硬约束、引擎骨架、页式规范
-    ├── references/                     #   平台课件管线契约
-    └── scripts/
-        └── audit_courseware.py         #   课件规范审计器
+└── achive/                             # 历史技能归档（仅供追溯，不再维护）
+    ├── README.md                       #   归档说明
+    ├── interactive-courseware/         #   交互课件技能（历史）
+    ├── course-coauthor/                #   竞赛 / 毕设指导课共研（历史）
+    └── judgment-chain-extractor/       #   判断链提炼（历史）
 ```
 
 ## License
