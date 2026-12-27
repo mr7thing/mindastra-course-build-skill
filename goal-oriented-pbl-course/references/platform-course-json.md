@@ -6,6 +6,12 @@ requires every stage spec to carry `stage_key` + an `evaluation_template`
 (`dimensions` + `core_comment_prompt`). `stage_specs` / `stage_key` are canonical;
 `milestone_specs` / `milestone_key` are accepted legacy aliases. Validate the emit against that gate before handing off.
 
+内容仓同时要求两套可互相校验的产物：可导入平台的 `course.json` + zip，以及可直接推送
+Forgejo/GitHub 课程仓库的 `course-repo-v1` 目录树（`course.yaml` / `chapters/` /
+`practices/` / `stages/` / `assets/manifest.yaml`）。`course.json` 是单一内容源；
+`chapters[].chapter_key`、`practices[].practice_key` 必须是稳定逻辑键（`^[a-z0-9][a-z0-9_-]*$`），
+仓库产物里的文件名与键逐一对应。
+
 ## 1. Emit Contract
 
 ```jsonc
@@ -55,6 +61,7 @@ requires every stage spec to carry `stage_key` + an `evaluation_template`
       "stage_specs": [                       // canonical name; legacy alias: milestone_specs
         {
           "stage_key": "goal_define",       // canonical; legacy alias milestone_key; ^[a-z][a-z0-9_]*$
+          "review_skill": "platform/review-stage-template@v1",  // required: 可移植 <namespace>/<slug>@<tag>；tag 不可为 latest/main
           "title": "Milestone title",
           "description": "Milestone purpose + artifact",
           "rules": ["acceptance rule 1"],   // at least 1; always include: submit AI interaction log/brief + participant analysis/reflection
@@ -88,7 +95,7 @@ requires every stage spec to carry `stage_key` + an `evaluation_template`
           "guide_file": "guides/milestone-key-1.md",  // optional: milestone detailed process guide (package file)
           "evaluation_template": {          // REQUIRED by publish gate
             "dimensions": [                 // ← derived from Assessment Bundle dimension
-              { "key": "dim_key", "title": "Dimension name", "weight": 1.0,
+              { "key": "dim_key", "title": "Dimension name", "weight": 60,   // 整数权重；阶段内合计 100
                 "levels": [                 // optional; quantified 1-4 for agent pre-scoring
                   {"level": 1, "label": "未达标", "indicator": "checkable indicator"},
                   {"level": 3, "label": "胜任", "indicator": "checkable indicator"}
@@ -96,7 +103,7 @@ requires every stage spec to carry `stage_key` + an `evaluation_template`
                 "agent_indicators": ["agent-checkable criterion 1", "agent-checkable criterion 2"]
               },
               { "key": "decision_quality",  // RECOMMENDED thinking-evidence dimension (when thinking_requirement set)
-                "title": "思考证据质量", "weight": 0.2,
+                "title": "思考证据质量", "weight": 40,   // 与上面一维合计 100
                 "levels": [
                   {"level": 1, "label": "未达标", "indicator": "决策说明缺失或与交付无关（空话/套话）"},
                   {"level": 2, "label": "发展中", "indicator": "有决策说明但与交付弱绑定，未提放弃方向"},
@@ -127,6 +134,7 @@ requires every stage spec to carry `stage_key` + an `evaluation_template`
   ],
   "practices": [                            // course practices = classroom exercises (项目才是毕业设计)
     {
+      "practice_key": "ex-1",               // stable key; matches practices/ex-1.yaml in course-repo-v1
       "title": "Practice title",
       "instruction": "What to do, how to redo it freely (≤5000 chars)",
       "kind": "experience|training|evidence",     // warm-up / drill / artifact rehearsal
@@ -237,9 +245,18 @@ Group `lessons[]` by three kinds: **knowledge** (concepts), **engineering method
 **tool usage** (how to use each tool). A complete course has project milestones (the PBL path)
 plus teaching chapters of these kinds; if a kind is absent, state why.
 
-Do NOT carry `weight`, total-score, or average-score fields into `evaluation_template.dimensions`
-(the publish gate expects a plain `{key,title,weight}` shape; total-score is forbidden by
-`output-contracts.md` §Assessment). Rubric weights are the only numeric weights emitted.
+`evaluation_template.dimensions[].weight` is a required **integer** weight and must sum to
+**100** within its stage (2026-12-27 统一口径；0–1 浮点已废弃，课程仓库编译器会拒绝浮点)。
+权重只表达维度重要性，**不得**据此输出总分、平均分或自动徽章结论；课程与阶段评价仍按
+1–4 级锚点、证据引用和核心评语给出。旧的 `rubric` 条目只是派生兼容视图，不另设一套量纲。
+
+#### 评价技能模板仓库（`review_skill`）
+
+阶段评价技能放在独立 skill repo（一技能一仓：`SKILL.md` + `references/**`、`scripts/**`、`samples/**`），
+课程只写可移植引用 `review_skill: <namespace>/<slug>@<tag>`；编译器把 tag 解析为 commit SHA 并快照技能正文。
+内容仓的公共模板为 `platform/review-stage-template@v1`（源目录 `skill-repos/platform/review-stage-template/`，
+可直接推 Forgejo/GitHub）。tag 必须是显式版本（禁止 `latest` / `main` / `HEAD`）；解析不到时编译 fail-closed，
+不回退旧版本。推送到真实课程仓库前，平台需登记对应 `AiSkill` 的 namespace/slug/forgejo_repo_id。
 
 ## 3. Validation Gate (before hand-off)
 
@@ -247,9 +264,11 @@ Do NOT carry `weight`, total-score, or average-score fields into `evaluation_tem
 
 - `id`/`title` present; `lessons` and `assignments` arrays valid.
 - Exactly one core `assignment` (one project per course).
-- `rubric` weights sum to `1.0` (platform rejects otherwise with `422`).
+- `rubric` weights sum to `1.0` (platform rejects otherwise with `422`); stage `evaluation_template.dimensions[].weight` are integers summing to `100`.
 - Every `stage_spec` (legacy alias: `milestone_spec`) has a unique `stage_key` (legacy alias: `milestone_key`) AND an `evaluation_template` with
   non-empty `dimensions` + `core_comment_prompt` (publish gate `_validate_framework`).
+- Every stage spec carries `review_skill` (`<namespace>/<slug>@<tag>`, explicit immutable tag; default template `platform/review-stage-template@v1`).
+- Every chapter/practice carries a stable `chapter_key` / `practice_key` (`^[a-z0-9][a-z0-9_-]*$`, unique in course); these become repo filenames.
 - `submission_fields` contains only domain fields of the nine allowed types and has at most three `required: true` fields; AI collaboration uses `ai_collab_requirement` and is stored in `Submission.content.ai_collab`.
 - Every milestone's `submission_requirements` includes the **AI interaction log/brief** and the
   participant's **analysis/reflection** as `required: true` deliverables.
@@ -275,8 +294,9 @@ Do NOT carry `weight`, total-score, or average-score fields into `evaluation_tem
 
 `content/course_opening_guide.json` is a passing, importable example (imports via
 `POST /api/v1/courses/import`). Use it as the shape reference when emitting a new course.
-`content/course-packages/westlake-ip-card-design/` is a passing **course package** example
-(directory + zip, imports via `POST /api/v1/courses/import-package`).
+`../mindastra-content/course-packages/westlake-ip-card-design/` is a passing **course package** example
+(directory + zip, imports via `POST /api/v1/courses/import-package`); its repo-compatible mirror
+`../mindastra-content/course-repos/westlake-ip-card-design/` is the `course-repo-v1` reference.
 
 ## 5. Course Package Layout (directory + zip)
 
@@ -285,12 +305,27 @@ detailed process guides), emit a **course package** instead of a single inline J
 structure identical to `course.json` above plus package files:
 
 ```
-<course-package>/                     # zip root or content/course-packages/<slug>/
+<course-package>/                     # zip root or course-packages/<slug>/ (content repo)
 ├── course.json                       # manifest (this contract; chapters use content_file)
 ├── chapters/*.md                     # chapter notes referenced by chapters[].content_file
 ├── guides/*.md                       # stage process guides referenced by stage_specs[].guide_file (legacy: milestone_specs[])
 └── resources/**                      # images / examples / templates referenced by resources[].file (package_file)
 ```
+
+同一份内容源在内容仓还产出可直接推送的课程仓库树：
+
+```
+course-repos/<slug>/
+├── course.yaml                       # v1 编排 + 课程元信息/项目
+├── chapters/<chapter_key>.md         # frontmatter 含 chapter_key（与文件名一致）
+├── practices/<practice_key>.yaml
+├── stages/<stage_key>.yaml           # 含 evaluation_template + review_skill
+├── guides/** resources/** courseware/**   # 与课程包同路径的附件
+└── assets/manifest.yaml              # 媒体清单（tag 构建自动转存 COS）
+```
+
+校验命令（内容仓）：`python3 scripts/build_course_artifacts.py check --backend ../mindnexus/backend`
+（在 `mindastra-content` 根目录执行；`build` 从同一源重建 zip 与 `course-repos/`，`check` 逐文件逐字段校验并调用平台编译器）。
 
 Rules:
 - A course package is an **offline content asset**: it carries format + content only. Import **creates a new course draft** — pure insert, no update/overwrite/delete. Platform ids (`id`, assignment ids, practice ids) are generated by the import backend; **a package carrying any platform id is rejected with a clear message** (MVP has no revision/update semantics).
@@ -302,6 +337,7 @@ Rules:
 - Publication gates (all verified server-side at publish): ≥1 期次, capacity > 0, mentor accepted + owner/navigator dual confirm, evaluation framework complete (1 core project, ≥2 milestones with evaluation templates). A package carrying `sessions[]` clears the 期次 gate on import.
 - Zip: one `course.json` at package root (a nested folder containing it is auto-detected); absolute paths and `..` escapes are rejected.
 - Platform entry points: single JSON → `POST /api/v1/courses/import`; package zip → `POST /api/v1/courses/import-package`. Full design: `docs/COURSE_PACKAGE_IMPORT_DESIGN.md`.
+- Course repo push: `course-repos/<slug>/` → Forgejo/GitHub 课程仓库 `main`；平台 webhook 编译 draft，打 tag 才物化到学员可见内容。
 
 ## 6. Agent Import Guide（AI Agent 调用契约）
 

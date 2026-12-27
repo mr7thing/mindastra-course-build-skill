@@ -6,9 +6,9 @@
 #        按三层规则打分，输出可复现的违规清单。
 #
 #  规则三源（冲突时以源码为准）：
-#    1. 平台硬门禁  backend/app/services/course_package_service.py（导入 422）
-#                   backend/app/services/course_publication_service.py（发布 422）
-#                   backend/app/routers/courses.py:705（rubric 权重和）
+#    1. 平台硬门禁  backend/app/services/course_repo_export.py / course_compiler.py
+#                   （course-repo-v1 编译：阶段 evaluation_template 维度 weight 为整数）
+#                   backend/app/services/course_publication_service/gates.py（阶段规格）
 #    2. 契约文档    .trellis/spec/backend/course-package-import-contracts.md
 #                   .trellis/spec/backend/pbl-process-scaffolding-contracts.md
 #    3. 作者级要求  SKILL.md 规则 3/13/14/15/16 + references/platform-course-json.md §3
@@ -17,7 +17,7 @@
 #        WARN  = 内容深度不足，人工判断。
 #
 #  用法：python3 audit_package.py <pkg-dir> [<pkg-dir> ...]
-#        python3 audit_package.py --all   # 扫 content/course-packages/*
+#        python3 audit_package.py --all   # 扫 ../mindastra-content/course-packages/*
 #  退出码：0 全部通过；1 存在 ERROR；2 用法/IO 错误。
 # =============================================================================
 
@@ -32,6 +32,7 @@ from pathlib import Path
 #  常量：契约里的枚举与正则
 # ---------------------------------------------------------------------------
 SLUG = re.compile(r"^[a-z][a-z0-9_]*$")
+STABLE_KEY_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")  # course-repo-v1 逻辑键字符集
 PRACTICE_KINDS = {"experience", "training", "evidence"}
 SUBMISSION_MODES = {"none", "reflection", "text", "link", "attachment"}
 RESOURCE_TYPES = {"template", "example", "short_doc", "video_link", "external", "package_file"}
@@ -45,6 +46,13 @@ AI_META_FIELD_KEYS = {
 THINKING_FIELDS = {"problem_statement", "key_basis"}
 EPS = 0.011  # 浮点权重容差（0.25*4 / 0.3+0.4+0.3 均需落在 1.0±EPS）
 MIN_CHAPTER_CHARS = 600  # 作者级章节正文下限（WARN）
+DIMENSION_WEIGHT_TOTAL = 100  # 2026-12-27：阶段评价维度权重统一为整数且合计 100
+REVIEW_SKILL_RE = re.compile(
+    r"^(?P<namespace>[a-z0-9][a-z0-9_-]{0,63})/"
+    r"(?P<slug>[a-z0-9][a-z0-9_-]{0,63})"
+    r"@(?P<tag>[A-Za-z0-9][A-Za-z0-9._-]{0,63})$"
+)
+MOVING_TAGS = {"latest", "main", "master", "HEAD"}
 
 
 def _stage_key(spec: dict) -> str | None:
@@ -149,6 +157,18 @@ def audit_chapters(m: dict, pkg: Path, rep: Report) -> list[str]:
     oi = [c.get("order_index") for c in chapters]
     if oi != sorted(oi):
         rep.err(f"chapters order_index 非升序: {oi}")
+    chapter_keys = []
+    for i, c in enumerate(chapters):
+        key = c.get("chapter_key")
+        if not isinstance(key, str) or not key:
+            rep.err(f"chapters[{i}]: 缺少 chapter_key（course-repo-v1 文件名即逻辑键）")
+            continue
+        if not STABLE_KEY_RE.fullmatch(key):
+            rep.err(f"chapters[{i}]: chapter_key 非法：{key!r}（须匹配 ^[a-z0-9][a-z0-9_-]*$）")
+        chapter_keys.append(key)
+    dup_ck = {k for k in chapter_keys if chapter_keys.count(k) > 1}
+    if dup_ck:
+        rep.err(f"chapter_key 重复：{sorted(dup_ck)}")
     return [t for t in titles if t]
 
 
@@ -164,9 +184,18 @@ def audit_dimensions(spec: dict, idx: int, rep: Report) -> None:
         return
     if not tpl.get("core_comment_prompt"):
         rep.err(f"{tag}: 缺少 core_comment_prompt（发布门禁 422）")
-    wsum = sum(d.get("weight") or 0 for d in dims if isinstance(d.get("weight"), (int, float)))
-    if abs(wsum - 1.0) > EPS:
-        rep.err(f"{tag}: dimensions weight 和={round(wsum, 4)}，须为 1.0")
+    wsum = 0
+    invalid_weights = []
+    for d in dims:
+        weight = d.get("weight") if isinstance(d, dict) else None
+        if isinstance(weight, bool) or not isinstance(weight, int):
+            invalid_weights.append((d.get("key") if isinstance(d, dict) else "?", weight))
+        else:
+            wsum += weight
+    if invalid_weights:
+        rep.err(f"{tag}: dimensions weight 须为整数（当前 {invalid_weights[:3]}）")
+    if wsum != DIMENSION_WEIGHT_TOTAL:
+        rep.err(f"{tag}: dimensions weight 和={wsum}，须为 {DIMENSION_WEIGHT_TOTAL}")
     keys = [d.get("key") for d in dims]
     for d in dims:
         k = d.get("key")
@@ -390,6 +419,7 @@ def audit_assignment(m: dict, pkg: Path, rep: Report) -> list[str]:
         if not (s.get("rules") or []):
             rep.err(f"milestone[{i}] {k}: rules 为空（至少 1 条验收规则）")
         audit_dimensions(s, i, rep)
+        audit_review_skill(s, i, rep)
         audit_scaffold(s, i, pkg, rep)
         audit_submission_fields(s, i, rep)
         audit_ai_collab_requirement(s, i, rep)
@@ -414,13 +444,50 @@ def audit_assignment(m: dict, pkg: Path, rep: Report) -> list[str]:
     return [k for k in keys if k]
 
 
+def audit_review_skill(spec: dict, idx: int, rep: Report) -> None:
+    """评价技能引用：必须为可移植 `<namespace>/<slug>@<tag>`，tag 不可为移动引用。"""
+    tag = f"stage[{idx}] {spec.get('stage_key') or spec.get('milestone_key') or '?'}"
+    raw = spec.get("review_skill")
+    if not raw:
+        rep.err(
+            f"{tag}: 缺少 review_skill（应引用评价技能模板仓库，"
+            "例如 platform/review-stage-template@v1）"
+        )
+        return
+    if not isinstance(raw, str):
+        rep.err(f"{tag}: review_skill 必须是字符串")
+        return
+    match = REVIEW_SKILL_RE.fullmatch(raw.strip())
+    if not match:
+        rep.err(
+            f"{tag}: review_skill 格式非法：{raw!r}，"
+            "应为 <namespace>/<slug>@<tag>（不接受 latest/main/HEAD）"
+        )
+        return
+    if match.group("tag") in MOVING_TAGS:
+        rep.err(f"{tag}: review_skill tag 不能是移动引用：{match.group('tag')!r}")
+    repo_id = spec.get("review_skill_repo_id")
+    if repo_id is not None and (
+        isinstance(repo_id, bool) or not isinstance(repo_id, int) or repo_id <= 0
+    ):
+        rep.err(f"{tag}: review_skill_repo_id 必须是正整数（不可变仓锚点）")
+
+
 def audit_practices(m: dict, chapter_titles: list[str], stage_keys: list[str], rep: Report) -> None:
     prs = m.get("practices") or []
     if not prs:
         rep.warn("无 practices（规则 15：标准课程应含课堂练习）")
         return
+    practice_keys: list[str] = []
     for i, p in enumerate(prs):
         tag = f"practices[{i}] {p.get('title') or '<无标题>'}"
+        pkey = p.get("practice_key")
+        if not isinstance(pkey, str) or not pkey:
+            rep.err(f"{tag}: 缺少 practice_key（course-repo-v1 文件名即逻辑键）")
+        elif not STABLE_KEY_RE.fullmatch(pkey):
+            rep.err(f"{tag}: practice_key 非法：{pkey!r}（须匹配 ^[a-z0-9][a-z0-9_-]*$）")
+        else:
+            practice_keys.append(pkey)
         if p.get("kind") not in PRACTICE_KINDS:
             rep.err(f"{tag}: kind 非法 {p.get('kind')!r}")
         if p.get("submission_mode") not in SUBMISSION_MODES:
@@ -440,6 +507,9 @@ def audit_practices(m: dict, chapter_titles: list[str], stage_keys: list[str], r
         fb = p.get("ai_feedback_template")
         if fb is not None and not (isinstance(fb, dict) and fb.get("focus")):
             rep.err(f"{tag}: ai_feedback_template 须为 {{focus: ...}} 或 null")
+    dup_pk = {k for k in practice_keys if practice_keys.count(k) > 1}
+    if dup_pk:
+        rep.err(f"practice_key 重复：{sorted(dup_pk)}")
 
 
 # ---------------------------------------------------------------------------
@@ -671,7 +741,9 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     if args == ["--all"]:
-        root = Path(__file__).resolve().parents[3] / "content" / "course-packages"
+        root = Path(__file__).resolve().parents[3] / "mindastra-content" / "course-packages"
+        if not root.is_dir():
+            root = Path(__file__).resolve().parents[3] / "content" / "course-packages"
         pkgs = sorted(p for p in root.iterdir() if (p / "course.json").is_file())
     else:
         pkgs = [Path(a) for a in args]
