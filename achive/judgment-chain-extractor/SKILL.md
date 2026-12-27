@@ -54,7 +54,7 @@ description: |
 先自己核对（每条是不是我的话 / AI 转述有没有标 / `verify` 有没有外部锚 / 有没有「未找到」），再跑：
 
 ```bash
-python3 judgment-chain-extractor/scripts/validate_chain.py \
+python3 achive/judgment-chain-extractor/scripts/validate_chain.py \
   <round-ledger.json> <judgment-chain.json> <provenance.json>
 ```
 
@@ -88,6 +88,6 @@ python3 judgment-chain-extractor/scripts/validate_chain.py \
 
 ## 7. 与其他技能的关系
 
-- 复用 `course-coauthor/references/ai-collaboration.md` 的五项语义与三档外部锚。
-- 复用 `course-coauthor/references/ddr-fields.md` 的 A/B/C/D 字段原语与平台字段约束。
-- **升级** `course-coauthor/assets/public-notes/ai-record-to-fields.md`：从"一次性五项"扩到"逐轮账本 + 判断链 + 出处"。给学员的手填版见 [assets/public-note.md](assets/public-note.md)。
+- 复用 `achive/course-coauthor/references/ai-collaboration.md` 的五项语义与三档外部锚。
+- 复用 `achive/course-coauthor/references/ddr-fields.md` 的 A/B/C/D 字段原语与平台字段约束。
+- **升级** `achive/course-coauthor/assets/public-notes/ai-record-to-fields.md`：从"一次性五项"扩到"逐轮账本 + 判断链 + 出处"。给学员的手填版见 [assets/public-note.md](assets/public-note.md)。
